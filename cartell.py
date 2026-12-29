@@ -28,6 +28,7 @@ import json
 import pathlib
 import re
 import sys
+import time
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
@@ -81,10 +82,16 @@ def des_de_ms(ms):
     return hora_madrid(datetime.fromtimestamp(int(ms) / 1000, timezone.utc))
 
 
-def baixa(url):
+def baixa(url, intents=3, espera=20):
     peticio = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(peticio, timeout=40) as r:
-        return r.read()
+    for n in range(1, intents + 1):
+        try:
+            with urllib.request.urlopen(peticio, timeout=40) as r:
+                return r.read()
+        except OSError as e:
+            if n == intents:
+                raise ErrorWeb("%s ha fallat %d vegades: %s" % (url, n, e)) from None
+            time.sleep(espera)
 
 
 def busca(patro, text):

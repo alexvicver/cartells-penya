@@ -20,3 +20,5 @@ recursos/*
 !recursos/fonts/*.woff2
 !recursos/copes/
 !recursos/copes/*.png
+!recursos/escuts/
+!recursos/escuts/*.png
