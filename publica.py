@@ -7,7 +7,7 @@ respon "publica" a l'avis (vore .github/workflows/publica.yml).
 
 Claus (secrets de GitHub; si en falta una, eixa xarxa se salta):
     FB_PAGE_TOKEN   token de la pagina de Facebook
-    IG_TOKEN        token del compte d'Instagram (caduca als 60 dies)
+    IG_TOKEN        token d'usuari de sistema del portafolis PB La Vilavella (no caduca)
 
 Escriu resposta.md amb el que ha passat. No publica mai dos vegades el mateix.
 """
@@ -31,6 +31,7 @@ PARTITS = ACI / "docs" / "p"
 FB = "https://graph.facebook.com/v27.0"
 IG = "https://graph.instagram.com/v27.0"
 PAGINA_FB = "1479988132317303"   # facebook.com/penyabarcelonista.lavilavella
+COMPTE_IG = "17841473986884282"  # @penyabarcelonistalavilavella
 
 
 def crida(url, dades=None, **params):
@@ -56,17 +57,25 @@ def facebook(clau, imatge, text):
     return r.get("post_id") or r["id"]
 
 
+def compte_ig(clau):
+    """(servidor, id del compte). Les claus "IG..." son de l'entrada directa d'Instagram;
+    les altres son d'usuari de sistema del portafolis i van per graph.facebook.com."""
+    if clau.startswith("IG"):
+        return IG, crida(IG + "/me", fields="user_id", access_token=clau)["user_id"]
+    return FB, COMPTE_IG
+
+
 def instagram(clau, imatge, text, espera=10):
-    usuari = crida(IG + "/me", fields="user_id", access_token=clau)["user_id"]
-    caixa = crida("%s/%s/media" % (IG, usuari), {"image_url": imatge, "caption": text, "access_token": clau})["id"]
+    api, usuari = compte_ig(clau)
+    caixa = crida("%s/%s/media" % (api, usuari), {"image_url": imatge, "caption": text, "access_token": clau})["id"]
     for _ in range(30):
-        estat = crida("%s/%s" % (IG, caixa), fields="status_code", access_token=clau)["status_code"]
+        estat = crida("%s/%s" % (api, caixa), fields="status_code", access_token=clau)["status_code"]
         if estat == "FINISHED":
             break
         if estat in ("ERROR", "EXPIRED"):
             raise RuntimeError("Instagram no ha acceptat la imatge (%s)." % estat)
         time.sleep(espera)
-    return crida("%s/%s/media_publish" % (IG, usuari), {"creation_id": caixa, "access_token": clau})["id"]
+    return crida("%s/%s/media_publish" % (api, usuari), {"creation_id": caixa, "access_token": clau})["id"]
 
 
 XARXES = [("Facebook", "FB_PAGE_TOKEN", facebook), ("Instagram", "IG_TOKEN", instagram)]
@@ -132,13 +141,17 @@ def publica(dia, prova, web):
 def comprova():
     """Pregunta a Meta de qui es cada clau. No publica res."""
     linies, be = [], True
-    for xarxa, variable, url, camp in [("Facebook", "FB_PAGE_TOKEN", FB + "/me", "name"),
-                                       ("Instagram", "IG_TOKEN", IG + "/me", "username")]:
+    for xarxa, variable, camp in [("Facebook", "FB_PAGE_TOKEN", "name"), ("Instagram", "IG_TOKEN", "username")]:
         clau = os.environ.get(variable, "").strip()
         if not clau:
             linies.append("➖ %s: encara no hi ha clau." % xarxa)
             continue
         try:
+            if xarxa == "Instagram":
+                api, usuari = compte_ig(clau)
+                url = "%s/%s" % (api, "me" if api == IG else usuari)
+            else:
+                url = FB + "/me"
             linies.append("✅ %s: la clau és de «%s»." % (xarxa, crida(url, fields=camp, access_token=clau)[camp]))
         except Exception as e:
             linies.append("❌ %s: %s" % (xarxa, e))
