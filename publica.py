@@ -129,16 +129,39 @@ def publica(dia, prova, web):
     return linies, be
 
 
+def comprova():
+    """Pregunta a Meta de qui es cada clau. No publica res."""
+    linies, be = [], True
+    for xarxa, variable, url, camp in [("Facebook", "FB_PAGE_TOKEN", FB + "/me", "name"),
+                                       ("Instagram", "IG_TOKEN", IG + "/me", "username")]:
+        clau = os.environ.get(variable, "").strip()
+        if not clau:
+            linies.append("➖ %s: encara no hi ha clau." % xarxa)
+            continue
+        try:
+            linies.append("✅ %s: la clau és de «%s»." % (xarxa, crida(url, fields=camp, access_token=clau)[camp]))
+        except Exception as e:
+            linies.append("❌ %s: %s" % (xarxa, e))
+            be = False
+    return linies, be
+
+
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("data", type=date.fromisoformat)
+    a.add_argument("data", help="AAAA-MM-DD, o 'comprova' per a mirar les claus")
     a.add_argument("--prova", action="store_true")
     args = a.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     usuari, repo = os.environ.get("GITHUB_REPOSITORY", "alexvicver/cartells-penya").split("/")
-    linies, be = publica(args.data, args.prova, "https://%s.github.io/%s" % (usuari, repo))
+    if args.data == "comprova":
+        linies, be = comprova()
+        args.prova = True
+    else:
+        linies, be = publica(date.fromisoformat(args.data), args.prova, "https://%s.github.io/%s" % (usuari, repo))
     (ACI / "resposta.md").write_text("\n".join(linies) + "\n", encoding="utf-8")
     print("\n".join(linies))
+    if args.data == "comprova" and not be:
+        sys.exit(1)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
             f.write("tancar=%s\n" % str(be and not args.prova).lower())

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       data:
-        description: "Prova (no publica res): dia del cartell AAAA-MM-DD"
+        description: "No publica res: comprova (mira les claus) o AAAA-MM-DD"
         required: true
 
 permissions:
