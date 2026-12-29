@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 
 sys.dont_write_bytecode = True
 import cartell  # noqa: E402
+from PIL import Image  # noqa: E402
 
 ACI = pathlib.Path(__file__).resolve().parent
 PARTITS = ACI / "docs" / "p"
@@ -66,7 +67,8 @@ def missatge(mode, res, abans, web, usuari):
     if mode == "prova":
         titol = "PROVA · " + titol
 
-    cos = ["@%s" % usuari, ""] if usuari else []
+    cos = ["<!-- data:%s -->" % res["data"]] if estat == "cartell" else []
+    cos += ["@%s" % usuari, ""] if usuari else []
     cos += ["> ⚠️ " + a for a in res["avisos"]] + [""]
     if estat == "cartell":
         pagina = "%s/?d=%s" % (web, res["data"])
@@ -74,7 +76,12 @@ def missatge(mode, res, abans, web, usuari):
                 "![cartell](%s/p/%s.png)" % (web, res["data"]), "",
                 "Text de la publicació:", "", "```text",
                 (PARTITS / (res["data"] + ".txt")).read_text(encoding="utf-8").strip(), "```", "",
-                "No es publica res sol: compartix-lo tu a les 20:00 si et pareix bé."]
+                "No es publica res sol."]
+        if mode == "prova" or os.environ.get("PUBLICAR") == "true":
+            cos += ["**Per a publicar-lo a Facebook i Instagram, respon `publica`** "
+                    "(val contestant este correu). Si no respons, no ix."]
+        else:
+            cos += ["Compartix-lo tu a les 20:00 si et pareix bé."]
     elif estat == "error":
         cos += ["Mira el calendari a mà i, si hi ha partit, fes el cartell des del PC."]
     return titol, "\n".join(cos) + "\n"
@@ -96,6 +103,8 @@ def main():
     abans = json.loads(apuntat.read_text(encoding="utf-8")) if apuntat.exists() else None
 
     res = genera(dia, args)
+    if res["estat"] == "cartell":        # Instagram nomes admet JPEG
+        Image.open(res["imatge"]).convert("RGB").save(PARTITS / (res["data"] + ".jpg"), quality=95)
     if args.mode == "prova":
         cal = True
     elif res["estat"] == "sense_partit":

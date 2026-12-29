@@ -1,0 +1,72 @@
+name: Publicar el cartell
+
+# El "toc": l'amo del repositori respon "publica" a l'avis (val des del correu).
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      data:
+        description: "Prova (no publica res): dia del cartell AAAA-MM-DD"
+        required: true
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: publica
+  cancel-in-progress: false
+
+jobs:
+  publica:
+    # El repositori es public: nomes val l'amo, i nomes sobre els avisos del bot.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.comment.user.login == github.repository_owner &&
+       github.event.issue.user.login == 'github-actions[bot]' &&
+       startsWith(github.event.comment.body, 'publica'))
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: "1"
+      NUMERO: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install pillow
+
+      - name: Publicar
+        id: publica
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          DATA: ${{ inputs.data }}
+          TITOL: ${{ github.event.issue.title }}
+          COS: ${{ github.event.issue.body }}
+        run: |
+          if [ -n "$DATA" ]; then python publica.py "$DATA" --prova; exit; fi
+          DIA=$(printf '%s' "$COS" | grep -oE 'data:[0-9]{4}-[0-9]{2}-[0-9]{2}' | head -1 | cut -d: -f2)
+          if [ -z "$DIA" ]; then echo "Este avís no porta cartell per a publicar." > resposta.md
+          elif [[ "$TITOL" == PROVA* ]]; then python publica.py "$DIA" --prova
+          else python publica.py "$DIA"
+          fi
+
+      - name: Guardar el que s'ha publicat
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          git diff --cached --quiet || { git commit -m "Publicat"; git pull --rebase; git push; }
+
+      - name: Contestar
+        if: always() && env.NUMERO != ''
+        env:
+          TANCAR: ${{ steps.publica.outputs.tancar }}
+        run: |
+          [ -f resposta.md ] || echo "❌ La publicació ha fallat. Mira el registre a Actions." > resposta.md
+          gh issue comment "$NUMERO" --body-file resposta.md
+          if [ "$TANCAR" = "true" ]; then gh issue close "$NUMERO"; fi

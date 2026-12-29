@@ -40,6 +40,7 @@ jobs:
         id: avis
         env:
           DATA: ${{ inputs.data }}
+          PUBLICAR: ${{ secrets.FB_PAGE_TOKEN != '' || secrets.IG_TOKEN != '' }}
           HORARI: ${{ github.event.schedule }}
         run: |
           if [ -n "$DATA" ]; then python avisa.py prova --data "$DATA"
