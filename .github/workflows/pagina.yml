@@ -1,0 +1,28 @@
+name: Publicar la pagina
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/privacitat.html", ".github/workflows/pagina.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: cartell
+  cancel-in-progress: false
+
+jobs:
+  pagina:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+      - uses: actions/deploy-pages@v5
