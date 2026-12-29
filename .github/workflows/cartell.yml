@@ -1,0 +1,83 @@
+name: Cartell del partit
+
+on:
+  schedule:
+    - cron: "17 7 * * *"    # mati: el partit d'hui (8:17 hivern, 9:17 estiu)
+    - cron: "17 16 * * *"   # vesprada: el partit de dema (17:17 / 18:17)
+    - cron: "47 17 * * *"   # segon intent, per si GitHub es retarda o falla
+  workflow_dispatch:
+    inputs:
+      data:
+        description: "Prova: dia d'un partit (AAAA-MM-DD). Buit = el de dema"
+        required: false
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: cartell
+  cancel-in-progress: false
+
+jobs:
+  cartell:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install pillow
+
+      - name: Mirar el calendari i fer el cartell
+        id: avis
+        env:
+          DATA: ${{ inputs.data }}
+          HORARI: ${{ github.event.schedule }}
+        run: |
+          if [ -n "$DATA" ]; then python avisa.py prova --data "$DATA"
+          elif [ "$HORARI" = "17 7 * * *" ]; then python avisa.py mati
+          else python avisa.py vesprada
+          fi
+
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.avis.outputs.avisar == 'true'
+        with:
+          path: docs
+      - uses: actions/deploy-pages@v5
+        if: steps.avis.outputs.avisar == 'true'
+
+      - name: Avisar per correu (incidencia)
+        if: steps.avis.outputs.avisar == 'true'
+        env:
+          TITOL: ${{ steps.avis.outputs.titol }}
+        run: |
+          if gh issue list --state open --limit 100 --json title -q '.[].title' | grep -Fxq "$TITOL"; then
+            echo "Ja avisat: $TITOL"
+          else
+            gh issue create --title "$TITOL" --body-file avis.md --assignee "$GITHUB_REPOSITORY_OWNER"
+          fi
+
+      - name: Guardar el que s'ha fet
+        run: |
+          # GitHub para les tasques programades si el repositori passa 60 dies sense moviment
+          if [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 2592000 ]; then date -I > docs/viu.txt; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          git diff --cached --quiet || { git commit -m "Cartell i estat"; git push; }
+
+      - name: Avisar si alguna cosa ha fallat
+        if: failure()
+        run: |
+          TITOL="⚠️ El generador ha fallat al núvol ($(date -I))"
+          gh issue list --state open --limit 100 --json title -q '.[].title' | grep -Fxq "$TITOL" ||
+            gh issue create --title "$TITOL" --assignee "$GITHUB_REPOSITORY_OWNER" \
+              --body "@$GITHUB_REPOSITORY_OWNER mira el calendari a mà i fes el cartell des del PC. Registre: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

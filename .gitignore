@@ -1,0 +1,20 @@
+# El repositori es PUBLIC: nomes es puja el que esta en aquesta llista.
+*
+!.gitignore
+!README.md
+!cartell.py
+!avisa.py
+!dissenys.py
+!.github/
+!.github/workflows/
+!.github/workflows/cartell.yml
+!docs/
+!docs/**
+!recursos/
+recursos/*
+!recursos/escut.png
+!recursos/facana_sencera.jpg
+!recursos/fonts/
+!recursos/fonts/*.woff2
+!recursos/copes/
+!recursos/copes/*.png

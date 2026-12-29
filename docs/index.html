@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cartell del partit · Penya La Vilavella</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#14204a;color:#fff;padding:16px;max-width:520px;margin:auto;text-align:center}
+h1{font-size:1.2rem;margin:4px 0 14px}
+img{width:100%;border-radius:12px;display:block}
+button,a.boto{display:block;width:100%;margin-top:12px;padding:16px;border:0;border-radius:12px;font:700 1.1rem system-ui,sans-serif;text-decoration:none;text-align:center}
+#compartir{background:#ffd23f;color:#14204a}
+#copiar{background:#a50044;color:#fff}
+a.boto{background:transparent;color:#fff;border:2px solid #fff}
+pre{white-space:pre-wrap;text-align:left;background:#fbf4e2;color:#14204a;border-radius:12px;padding:14px;margin-top:14px;font:1rem/1.4 system-ui,sans-serif}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1 id="estat">Carregant el cartell…</h1>
+<div id="tot" hidden>
+  <img id="cartell" alt="Cartell del partit">
+  <button id="compartir">Compartir cartell</button>
+  <button id="copiar">Copiar text</button>
+  <a class="boto" id="baixar">Baixar la imatge</a>
+  <pre id="text"></pre>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+async function demana(url) {
+  const r = await fetch(url, {cache: 'no-store'});
+  if (!r.ok) throw new Error(url);
+  return r;
+}
+(async () => {
+  let d = new URLSearchParams(location.search).get('d');
+  if (!d) d = (await (await demana('p/ultim.txt')).text()).trim();
+  if (!/^\d{4}-\d\d-\d\d$/.test(d)) throw new Error('data');
+  const [imatge, text] = await Promise.all([
+    demana('p/' + d + '.png').then(r => r.blob()),
+    demana('p/' + d + '.txt').then(r => r.text())]);
+  const fitxer = new File([imatge], 'cartell-' + d + '.png', {type: 'image/png'});
+  const url = URL.createObjectURL(imatge);
+  $('cartell').src = url;
+  $('baixar').href = url;
+  $('baixar').download = fitxer.name;
+  $('text').textContent = text;
+  $('estat').textContent = 'Cartell del partit';
+  $('tot').hidden = false;
+  $('compartir').hidden = !(navigator.canShare && navigator.canShare({files: [fitxer]}));
+  $('compartir').onclick = () => navigator.share({files: [fitxer], text}).catch(() => {});
+  $('copiar').onclick = async () => {
+    await navigator.clipboard.writeText(text);
+    $('copiar').textContent = 'Text copiat ✔';
+  };
+})().catch(() => { $('estat').textContent = 'Encara no hi ha cap cartell.'; });
+</script>
+</body>
+</html>
