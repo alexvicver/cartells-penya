@@ -10,6 +10,10 @@ on:
       data:
         description: "Prova: dia d'un partit (AAAA-MM-DD). Buit = el de dema"
         required: false
+      real:
+        description: "Avis de veritat per al dia indicat (es podra publicar)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -42,8 +46,10 @@ jobs:
           DATA: ${{ inputs.data }}
           PUBLICAR: ${{ secrets.FB_PAGE_TOKEN != '' || secrets.IG_TOKEN != '' }}
           HORARI: ${{ github.event.schedule }}
+          REAL: ${{ inputs.real }}
         run: |
-          if [ -n "$DATA" ]; then python avisa.py prova --data "$DATA"
+          if [ -n "$DATA" ] && [ "$REAL" = "true" ]; then python avisa.py vesprada --data "$DATA"
+          elif [ -n "$DATA" ]; then python avisa.py prova --data "$DATA"
           elif [ "$HORARI" = "17 7 * * *" ]; then python avisa.py mati
           else python avisa.py vesprada
           fi
